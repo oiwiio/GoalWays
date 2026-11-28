@@ -7,7 +7,7 @@ import DeviceInfo from 'react-native-device-info';
 const SESSION_ID = '11111111-1111-4111-8111-111111111111';
 
 export const apiClient = axios.create({
-    baseURL: 'http://10.3.25.112:8080',   
+    baseURL: 'https://goalways.it-college.ru',   
     headers: {
         'Content-Type': 'application/json',
         'Platform': Platform.OS.toUpperCase(),
