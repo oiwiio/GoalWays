@@ -24,6 +24,7 @@ import {
   deleteGoalFailure,
 } from './slice';
 import { SagaIterator } from 'redux-saga';
+import { todayISO } from '../../shared/ui/date';
 
 type Api = {
   goalsApi: {
@@ -133,7 +134,7 @@ function* handleCreateGoal(api: Api, action: PayloadAction<GoalAPI>): SagaIterat
     title: action.payload.title,
     description: action.payload.description || '',
     priority: action.payload.priority?.toUpperCase() || 'MEDIUM',
-    start_date: action.payload.startdate || new Date().toISOString().split('T')[0],
+    start_date: action.payload.startdate || action.payload.start_date || todayISO(),
     deadline: action.payload.deadline || null,
     daily_time_minutes: action.payload.daily_time_minutes || 60,
     stages: action.payload.stages || [   
@@ -141,8 +142,8 @@ function* handleCreateGoal(api: Api, action: PayloadAction<GoalAPI>): SagaIterat
              title: 'Базовая задача',
              priority: 'MEDIUM',
              estimatedMinutes: 60,
-            deadline: new Date().toISOString().split('T')[0],
-            startsAt: new Date().toISOString().split('T')[0],
+            deadline: todayISO(),
+            startsAt: todayISO(),
             sortOrder: 0,
           }
       ],
@@ -191,7 +192,11 @@ function* handleUpdateGoal(
       status: action.payload.status?.toUpperCase(),
     };
     const response = yield call(() =>
-      api.goalsApi.updateGoal(Number(action.payload.id), action.payload)
+      api.goalsApi.updateGoal(Number(action.payload.id), {
+        ...action.payload,
+        // бэкенд ждёт start_date, а модалка редактирования отдаёт startdate
+        start_date: action.payload.startdate ?? action.payload.start_date,
+      })
     );
 
     if (response.data.status === 'success') {

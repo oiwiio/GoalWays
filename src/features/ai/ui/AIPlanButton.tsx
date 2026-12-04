@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { ViewStyle } from 'react-native';
+import { View, Text, StyleSheet, ViewStyle } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '../../../app/store';
 import { generatePlanRequest } from '../slice';
 import { AIPromptModal } from './AIPromptModal';
 import { Button } from '../../../shared/ui/button';
+import { ui } from '../../../shared/styles/ui';
+import { useFakeProgress } from './useFakeProgress';
 
 interface AIPlanButtonProps {
   goalId: number;
@@ -20,6 +22,9 @@ export const AIPlanButton = ({ goalId, style }: AIPlanButtonProps) => {
   const isLoading = useSelector((state: RootState) => state.ai.isLoading);
   const error = useSelector((state: RootState) => state.ai.error);
 
+  // Заглушка прогресса: бэкенд о ходе работы ИИ ничего не сообщает
+  const { progress, visible: progressVisible } = useFakeProgress(isLoading, !!error);
+
   React.useEffect(() => {
     if (error) {
       setToastMessage(error);
@@ -34,13 +39,24 @@ export const AIPlanButton = ({ goalId, style }: AIPlanButtonProps) => {
 
   return (
     <>
-      <Button
-        title="AI план"
-        variant="secondary"
-        onPress={() => setModalVisible(true)}
-        loading={isLoading}
-        style={style}
-      />
+      <View style={styles.wrapper}>
+        <Button
+          title="AI план"
+          variant="secondary"
+          onPress={() => setModalVisible(true)}
+          loading={isLoading}
+          style={style}
+        />
+
+        {progressVisible && (
+          <View style={styles.progressRow}>
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${progress}%` }]} />
+            </View>
+            <Text style={styles.percent}>{progress}%</Text>
+          </View>
+        )}
+      </View>
 
       <AIPromptModal
         visible={modalVisible}
@@ -59,3 +75,35 @@ export const AIPlanButton = ({ goalId, style }: AIPlanButtonProps) => {
     </>
   );
 };
+
+const styles = StyleSheet.create({
+  wrapper: {
+    minWidth: 96,
+    alignItems: 'stretch',
+  },
+  progressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+    gap: 8,
+  },
+  track: {
+    flex: 1,
+    height: 3,
+    borderRadius: 2,
+    overflow: 'hidden',
+    backgroundColor: ui.border,
+  },
+  fill: {
+    height: '100%',
+    borderRadius: 2,
+    backgroundColor: ui.text,
+  },
+  percent: {
+    minWidth: 28,
+    textAlign: 'right',
+    fontSize: 10,
+    fontWeight: '700',
+    color: ui.text,
+  },
+});

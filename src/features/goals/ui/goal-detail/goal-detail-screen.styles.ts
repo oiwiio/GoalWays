@@ -77,7 +77,7 @@ export const styles = StyleSheet.create({
   // Кнопки действий
   actionsContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 12,
     paddingHorizontal: 24,
     marginTop: 24,

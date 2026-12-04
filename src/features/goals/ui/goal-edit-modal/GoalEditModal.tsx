@@ -15,6 +15,8 @@ import {
 } from '../../../tasks/tasks.slice';
 import { Input } from '../../../../shared/ui/input';
 import { Button } from '../../../../shared/ui/button';
+import { DateField } from '../../../../shared/ui/date-field';
+import { toDateOnly, validateDeadline } from '../../../../shared/ui/date';
 import { ui } from '../../../../shared/styles/ui';
 import { styles } from './styles';
 
@@ -128,12 +130,9 @@ export const GoalEditModal: React.FC = () => {
   }, [tasksError, dispatch]);
 
   const validateDates = (start: string, end: string) => {
-    if (start && end && new Date(end) < new Date(start)) {
-      setDateError('Дедлайн не может быть раньше даты начала');
-      return false;
-    }
-    setDateError('');
-    return true;
+    const err = validateDeadline(start, end);
+    setDateError(err ?? '');
+    return !err;
   };
 
   const handleAddTextResult = () => {
@@ -154,8 +153,10 @@ export const GoalEditModal: React.FC = () => {
       return;
     }
 
-    if (!validateDates(startDate, deadline)) {
-      Alert.alert('Ошибка', 'Дедлайн не может быть раньше даты начала');
+    const dateErr = validateDeadline(startDate, deadline);
+    if (dateErr) {
+      setDateError(dateErr);
+      Alert.alert('Ошибка', dateErr);
       return;
     }
 
@@ -167,8 +168,8 @@ export const GoalEditModal: React.FC = () => {
       title: title.trim(),
       description: description.trim(),
       priority,
-      deadline: deadline || null,
-      startdate: startDate || undefined,
+      deadline: deadline ? toDateOnly(deadline) : null,
+      startdate: startDate ? toDateOnly(startDate) : undefined,
       category: category.trim() || 'Без категории',
       status,
       results,
@@ -268,25 +269,25 @@ export const GoalEditModal: React.FC = () => {
               />
 
               {/* Дата начала */}
-              <Input
-                label="Дата начала (ГГГГ-ММ-ДД)"
+              <DateField
+                label="Дата начала"
                 value={startDate}
-                onChangeText={(text) => {
-                  dispatch(setStartDate(text));
-                  validateDates(text, deadline);
+                onChange={(v) => {
+                  dispatch(setStartDate(v));
+                  validateDates(v, deadline);
                 }}
-                placeholder="2026-01-01"
               />
 
               {/* Дедлайн */}
-              <Input
-                label="Дедлайн (ГГГГ-ММ-ДД)"
+              <DateField
+                label="Дедлайн"
                 value={deadline}
-                onChangeText={(text) => {
-                  dispatch(setDeadline(text));
-                  validateDates(startDate, text);
+                onChange={(v) => {
+                  dispatch(setDeadline(v));
+                  validateDates(startDate, v);
                 }}
-                placeholder="2026-12-31"
+                minimumDate={startDate ? toDateOnly(startDate) : undefined}
+                clearable
                 error={dateError}
               />
 

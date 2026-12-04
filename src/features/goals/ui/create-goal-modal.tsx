@@ -5,6 +5,8 @@ import type { LucideIcon } from 'lucide-react-native';
 import { GoalAPI } from '../../../types/goal';
 import { Input } from '../../../shared/ui/input';
 import { Button } from '../../../shared/ui/button';
+import { DateField } from '../../../shared/ui/date-field';
+import { todayISO, validateDeadline } from '../../../shared/ui/date';
 import { ui } from '../../../shared/styles/ui';
 import { styles } from './create-goal-modal.styles';
 
@@ -29,11 +31,19 @@ export const CreateGoalModal = ({ visible, onClose, onCreateGoal }: CreateGoalMo
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
   const [deadline, setDeadline] = useState('');
+  const [deadlineError, setDeadlineError] = useState('');
   const [priority, setPriority] = useState<Priority>('medium');
 
   const handleCreate = () => {
     if (!title.trim()) {
       Alert.alert('Ошибка', 'Введите название цели');
+      return;
+    }
+
+    const today = todayISO();
+    const dateErr = validateDeadline(today, deadline, 'Дедлайн не может быть в прошлом');
+    if (dateErr) {
+      setDeadlineError(dateErr);
       return;
     }
 
@@ -44,7 +54,7 @@ export const CreateGoalModal = ({ visible, onClose, onCreateGoal }: CreateGoalMo
       title: title.trim(),
       description: description.trim(),
       priority: priorityUpperCase,
-      start_date: new Date().toISOString().split('T')[0],
+      start_date: today,
       deadline: deadline || null,
       daily_time_minutes: 60,
       progress: 0,
@@ -55,8 +65,8 @@ export const CreateGoalModal = ({ visible, onClose, onCreateGoal }: CreateGoalMo
           title: 'Базовая задача',
           priority: priorityUpperCase,
           estimatedMinutes: 60,
-          deadline: new Date().toISOString().split('T')[0],
-          startsAt: new Date().toISOString().split('T')[0],
+          deadline: today,
+          startsAt: today,
           sortOrder: 0,
         },
       ],
@@ -69,6 +79,7 @@ export const CreateGoalModal = ({ visible, onClose, onCreateGoal }: CreateGoalMo
     setDescription('');
     setCategory('');
     setDeadline('');
+    setDeadlineError('');
     setPriority('medium');
     onClose();
   };
@@ -170,11 +181,16 @@ export const CreateGoalModal = ({ visible, onClose, onCreateGoal }: CreateGoalMo
             </View>
 
             {/* Дедлайн */}
-            <Input
-              label="Дедлайн (опционально, ГГГГ-ММ-ДД)"
+            <DateField
+              label="Дедлайн (опционально)"
               value={deadline}
-              onChangeText={setDeadline}
-              placeholder="2026-12-31"
+              onChange={(v) => {
+                setDeadline(v);
+                setDeadlineError('');
+              }}
+              minimumDate={todayISO()}
+              clearable
+              error={deadlineError}
             />
           </ScrollView>
 
