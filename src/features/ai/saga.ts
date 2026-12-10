@@ -1,6 +1,6 @@
-import { call, put, takeLatest, delay, race, } from 'redux-saga/effects';
+import { call, put, takeLatest, delay, race } from 'redux-saga/effects';
 import { PayloadAction } from '@reduxjs/toolkit';
-import { 
+import {
   generatePlanRequest,
   generatePlanSuccess,
   generatePlanClarification,
@@ -8,114 +8,160 @@ import {
   clarifyPlanRequest,
   clarifyPlanSuccess,
   clarifyPlanFailure,
+  AIGeneratedTask,
 } from './slice';
 import { aiApi } from '../../shared/api/ai';
-import { 
-  AIPlanResponse, 
-  AIClarifyRequest, 
-  AIClarifyResponse,
-  AIPlanData 
-} from '../../shared/api/types';
-import { AxiosResponse } from 'axios';
-import { Alert } from 'react-native';
+import { AIQuestion } from '../../shared/api/types';
 
-type GeneratePlanResponse = AxiosResponse<AIPlanResponse>;
-type ClarifyPlanResponse = AxiosResponse<AIClarifyResponse>;
+const AI_WAIT_MS = 120_000; // 2 минуты
 
-// features/ai/ai.saga.ts
+// Достаём текст ошибки, даже если сервер прислал error строкой или объектом
+const extractErrorMessage = (e: any): string | undefined => {
+  const data = e?.response?.data;
+  const err = data?.error;
+  if (typeof err === 'string') return err;
+  return err?.message ?? data?.message;
+};
 
-function* handleGeneratePlan(action: PayloadAction<{ goalId: number; prompt: string }>) {
+const normalizeTasks = (items: any[]): AIGeneratedTask[] =>
+  items.map((item) => ({
+    title: item.title,
+    description: item.description || '',
+    priority: String(item.priority || 'MEDIUM').toUpperCase() as AIGeneratedTask['priority'],
+    estimated_minutes: item.estimated_minutes ?? item.estimatedMinutes ?? 60,
+    selected: true,
+  }));
+
+const normalizeQuestions = (items: any[]): AIQuestion[] =>
+  items.map((q, i) => ({
+    id: String(q.id ?? q.question_id ?? i),
+    text: q.text ?? q.question ?? '',
+  }));
+
+// Один разбор для обоих запросов: вопросы и сессия могут лежать
+// и в корне ответа, и внутри data; задачи — в stages или tasks.
+const parsePlanBody = (body: any) => {
+  const payload = body?.data ?? {};
+  const rawQuestions = body?.questions ?? payload.questions ?? [];
+  const rawTasks = payload.stages ?? payload.tasks ?? body?.stages ?? body?.tasks ?? [];
+  return {
+    questions: normalizeQuestions(Array.isArray(rawQuestions) ? rawQuestions : []),
+    sessionId: (body?.session_id ?? payload.session_id) as string | undefined,
+    tasks: normalizeTasks(Array.isArray(rawTasks) ? rawTasks : []),
+  };
+};
+
+function* handlePlanBody(body: any, fallbackError: string) {
+  console.log('AI RAW:', JSON.stringify(body));
+
+  if (body?.status === 'error') {
+    yield put(generatePlanFailure(body.error || body.message || fallbackError));
+    return;
+  }
+
+  const { questions, sessionId, tasks } = parsePlanBody(body);
+
+  if (questions.length > 0) {
+    if (!sessionId) {
+      yield put(generatePlanFailure('Сервер не вернул идентификатор сессии уточнений'));
+      return;
+    }
+    yield put(generatePlanClarification({ sessionId, questions }));
+    return;
+  }
+
+  if (tasks.length > 0) {
+    yield put(generatePlanSuccess(tasks));
+    return;
+  }
+
+  yield put(generatePlanFailure(body?.error || body?.message || fallbackError));
+}
+
+function* handleGeneratePlan(action: PayloadAction<{ goalId: number; prompt?: string }>) {
   try {
     const { goalId, prompt } = action.payload;
-    console.log('Сага вызвана, goalId:', goalId, 'prompt:', prompt);
-    
+
     const { response, timeout } = yield race({
-      response: call(aiApi.generatePlan, { goalId, prompt }),
-      timeout: delay(30000),
+      response: call(aiApi.generatePlan, { goalId, prompt: prompt ?? '' }),
+      timeout: delay(AI_WAIT_MS),
     });
-    
+
     if (timeout) {
       yield put(generatePlanFailure('Превышено время ожидания. Попробуйте позже'));
       return;
     }
-    
-    const responseData = response.data;
-    
-    // Успешный ответ
-    if (responseData.status === 'success' && responseData.data?.stages) {
-      const tasks = responseData.data.stages.map((stage: any) => ({
-        title: stage.title,
-        description: stage.description || '',
-        priority: stage.priority || 'MEDIUM',
-        estimated_minutes: stage.estimatedMinutes || 60,
-        selected: true,
-      }));
-      yield put(generatePlanSuccess(tasks));
-    } 
-    // Нужны уточнения
-    else if (responseData.status === 'clarification_needed' && responseData.questions) {
-      yield put(generatePlanClarification({
-        sessionId: responseData.session_id || Date.now().toString(),
-        questions: responseData.questions,
-      }));
-    }
-    // Ошибка
-    else {
-      yield put(generatePlanFailure(responseData.error || 'Не удалось сгенерировать план'));
-    }
+
+    yield* handlePlanBody(response.data, 'Не удалось сгенерировать план');
   } catch (error: any) {
-    console.log('Ошибка в саге:', error);
-    
-    let errorMessage = 'Ошибка генерации плана';
-    
-    if (error?.response?.status === 403) {
-      errorMessage = 'Нет доступа к AI функциям';
-    } else if (error?.response?.status === 400) {
-      if (error?.response?.data?.error?.includes('сессия')) {
-        errorMessage = 'Сессия уточнений истекла. Сгенерируйте план заново';
-      } else {
-        errorMessage = error?.response?.data?.error?.message || 'Некорректный запрос';
-      }
-    } else if (error?.response?.status === 404) {
-      errorMessage = 'Цель не найдена';
-    } else if (error?.response?.status === 502) {
-      errorMessage = 'Ошибка генерации плана. Попробуйте позже';
-    } else if (error?.response?.status === 504) {
-      errorMessage = 'Превышено время ожидания. Попробуйте позже';
-    } else if (error?.response?.status === 500) {
-      errorMessage = 'Ошибка на сервере. Попробуйте позже';
-    }
-    
-    yield put(generatePlanFailure(errorMessage));
+    console.log('Ошибка в саге:', error?.message, error?.response?.status);
+
+    const status = error?.response?.status;
+    const serverMessage = extractErrorMessage(error);
+    let message = 'Ошибка генерации плана';
+
+    if (status === 403) message = 'Нет доступа к AI функциям';
+    else if (status === 400) message = serverMessage || 'Некорректный запрос';
+    else if (status === 404) message = 'Цель не найдена';
+    else if (status === 502) message = 'Ошибка генерации плана. Попробуйте позже';
+    else if (status === 504) message = 'Превышено время ожидания. Попробуйте позже';
+    else if (status === 500) message = 'Ошибка на сервере. Попробуйте позже';
+    else if (!error?.response) message = 'Нет связи с сервером';
+
+    yield put(generatePlanFailure(message));
   }
 }
 
-
-function* handleClarifyPlan(action: PayloadAction<{ goalId: number; sessionId: string; answers: { question_id: string; answer: string }[] }>): Generator<any, void, ClarifyPlanResponse> {
+function* handleClarifyPlan(
+  action: PayloadAction<{
+    goalId: number;
+    sessionId: string;
+    answers: { question_id: string; answer: string }[];
+  }>
+) {
   try {
     const { goalId, sessionId, answers } = action.payload;
-    console.log('Отправка уточнений:', { goalId, sessionId, answers });
-    
-    const response: ClarifyPlanResponse = yield call(() => aiApi.clarifyPlan({
-      goal_id: goalId,
-      session_id: sessionId,
-      answers,
-    }));
-    
-    console.log('Ответ на уточнения:', response.data);
-    
-    if (response.data.status === 'success' && response.data.data?.tasks) {
-      yield put(clarifyPlanSuccess(response.data.data.tasks));
+
+    const { response, timeout } = yield race({
+      response: call(aiApi.clarifyPlan, {
+        goal_id: goalId,
+        session_id: sessionId,
+        answers,
+      }),
+      timeout: delay(AI_WAIT_MS),
+    });
+
+    if (timeout) {
+      yield put(clarifyPlanFailure('Превышено время ожидания. Попробуйте позже'));
+      return;
+    }
+
+    const body = response.data;
+    console.log('AI CLARIFY RAW:', JSON.stringify(body));
+
+    const { questions, sessionId: newSessionId, tasks } = parsePlanBody(body);
+
+    if (tasks.length > 0) {
+      yield put(clarifyPlanSuccess(tasks));
+    } else if (questions.length > 0 && newSessionId) {
+      // ИИ задал ещё вопросы
+      yield put(generatePlanClarification({ sessionId: newSessionId, questions }));
     } else {
-      yield put(clarifyPlanFailure('Не удалось получить план'));
+      yield put(clarifyPlanFailure(body?.error || body?.message || 'Не удалось получить план'));
     }
   } catch (error: any) {
-    console.log('Ошибка отправки уточнений:', error);
-    
-    if (error.response?.status === 400) {
-      yield put(clarifyPlanFailure('Сессия уточнений истекла. Сгенерируйте план заново'));
+    console.log('Ошибка отправки уточнений:', error?.message, error?.response?.status);
+
+    if (error?.response?.status === 400) {
+      yield put(
+        clarifyPlanFailure(
+          extractErrorMessage(error) || 'Сессия уточнений истекла. Сгенерируйте план заново'
+        )
+      );
+    } else if (!error?.response) {
+      yield put(clarifyPlanFailure('Нет связи с сервером'));
     } else {
-      yield put(clarifyPlanFailure(error.message || 'Ошибка сети'));
+      yield put(clarifyPlanFailure(extractErrorMessage(error) || 'Ошибка сервера'));
     }
   }
 }

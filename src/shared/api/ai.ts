@@ -2,7 +2,7 @@ import { apiClient } from './client';
 import { AIPlanResponse, AIClarifyRequest, AIClarifyResponse, ApiSuccess, AIPlanData} from './types';
 
 // Время ожидания ответа от AI может быть дольше, чем у обычного API, поэтому устанавливаем таймаут в 2 минуты.
-const AI_TIMEOUT_MS = 120_000; // 2 минуты
+const AI_TIMEOUT_MS = 1200_000; // 2 минуты
 
 export const aiApi = {
   // AI-помощь по существующей цели
@@ -22,4 +22,4 @@ export const aiApi = {
     apiClient.post<AIClarifyResponse>('/api/v1/ai/plan/clarify', data, {
       timeout: AI_TIMEOUT_MS,
     }),
-};
+}; 

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Modal, View, Text, ScrollView } from 'react-native';
 import { Bot } from 'lucide-react-native';
 import { useDispatch, useSelector } from 'react-redux';
@@ -30,7 +30,7 @@ export const ClarificationModal = () => {
   };
 
   const handleSubmit = () => {
-    if (!isFormValid()) return;
+    if (!isFormValid() || goalId == null || !sessionId) return;
 
     const answersArray = questions.map((q) => ({
       question_id: q.id,
@@ -39,25 +39,20 @@ export const ClarificationModal = () => {
 
     dispatch(
       clarifyPlanRequest({
-        goalId: goalId!,
-        sessionId: sessionId!,
+        goalId,
+        sessionId,
         answers: answersArray,
       })
     );
   };
 
   const handleClose = () => {
+    dispatch(clearError());
     dispatch(setClarificationModalVisible(false));
   };
 
-  // Показываем ошибку, если есть
-  useEffect(() => {
-    if (error) {
-      // Ошибка уже покажется через toast в основном компоненте
-      dispatch(clearError());
-    }
-  }, [error, dispatch]);
-
+  // Ошибку показываем прямо в модалке: тост основного экрана находится под ней.
+  // Сбрасывается она при закрытии или при новой отправке (clarifyPlanRequest).
   return (
     <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={handleClose}>
       <View style={styles.modalOverlay}>
@@ -88,6 +83,11 @@ export const ClarificationModal = () => {
               </View>
             ))}
           </ScrollView>
+
+          {/* Ошибка */}
+          {error ? (
+            <Text style={{ color: ui.danger, fontSize: 14, marginBottom: 8 }}>{error}</Text>
+          ) : null}
 
           {/* Кнопки */}
           <View style={styles.buttonsContainer}>
