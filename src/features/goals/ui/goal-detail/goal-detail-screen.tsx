@@ -1,3 +1,4 @@
+// features/goals/ui/goal-detail-screen/GoalDetailScreen.tsx
 import React, { useEffect, useState } from 'react';
 import {
   View,
@@ -121,11 +122,6 @@ export const GoalDetailScreen = () => {
     }, 500);
   };
 
-  const handleAddAllTasks = () => {
-    // TODO: добавить все задачи из ai.generatedTasks
-    Alert.alert('В разработке', 'Функция добавления всех задач');
-  };
-
   if (!goal) {
     return (
       <SafeAreaView style={styles.centered}>
@@ -210,7 +206,7 @@ export const GoalDetailScreen = () => {
 
       {/* Модалки AI */}
       <ClarificationModal />
-      <PlanResultModal onAddSelected={handleAddSelectedTasks} onAddAll={handleAddAllTasks} />
+      <PlanResultModal onAddSelected={handleAddSelectedTasks} onAddAll={handleAddSelectedTasks} />
     </SafeAreaView>
   );
 };

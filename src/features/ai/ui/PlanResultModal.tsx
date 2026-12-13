@@ -14,7 +14,7 @@ import { styles } from './PlanResultModal.styles';
 
 interface PlanResultModalProps {
   onAddSelected: (selectedTasks: AIGeneratedTask[]) => void;
-  onAddAll: () => void;
+  onAddAll: (allTasks: AIGeneratedTask[]) => void;
 }
 
 const PRIORITY_VIEW = {
@@ -42,7 +42,7 @@ export const PlanResultModal = ({ onAddSelected, onAddAll }: PlanResultModalProp
   };
 
   const handleAddAll = () => {
-    onAddAll();
+    onAddAll(tasks);
     dispatch(setResultsModalVisible(false));
   };
 
