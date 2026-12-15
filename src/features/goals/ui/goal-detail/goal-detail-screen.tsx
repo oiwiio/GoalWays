@@ -28,6 +28,8 @@ import { ClarificationModal } from '../../../ai/ui/ClarificationModal';
 import { PlanResultModal } from '../../../ai/ui/PlanResultModal';
 import { AIGeneratedTask } from '../../../ai/slice';
 import { Button } from '../../../../shared/ui/button';
+import { RootState } from '../../../../app/store';
+import { todayISO } from '../../../../shared/ui/date';
 import { ui } from '../../../../shared/styles/ui';
 import { styles } from './goal-detail-screen.styles';
 
@@ -42,7 +44,12 @@ export const GoalDetailScreen = () => {
   const dispatch = useDispatch();
 
   const { goalId, goal: goalProp } = route.params as RouteParams;
-  const [goal, setGoal] = useState<GoalAPI | null>(goalProp || null);
+  // Цель берём из redux, чтобы прогресс обновлялся после изменения задач
+  // (запасной вариант: копия из параметров навигации)
+  const goalFromStore = useSelector((state: RootState) =>
+    state.goals.items.find((g) => String(g.id) === String(goalId))
+  );
+  const goal: GoalAPI | null = goalFromStore ?? goalProp ?? null;
 
   // Состояния для модалки задач
   const [taskModalVisible, setTaskModalVisible] = useState(false);
@@ -74,7 +81,6 @@ export const GoalDetailScreen = () => {
       } else {
         await dispatch(createTaskRequest({ goalId, data: taskData }));
       }
-      dispatch(fetchTasksRequest(goalId));
       setTaskModalVisible(false);
       setEditingTask(null);
     } catch (err: any) {
@@ -97,6 +103,20 @@ export const GoalDetailScreen = () => {
     ]);
   };
 
+  // Быстрая отметка «выполнено» / «не выполнено» (бэкенд считает прогресс цели по выполненным задачам)
+  const handleToggleTask = (task: Task) => {
+    const done = String(task.status).toUpperCase() === 'COMPLETED';
+    dispatch(
+      updateTaskRequest({
+        goalId: Number(goalId),
+        taskId: task.id,
+        data: done
+          ? { status: 'IN_PROGRESS', progress: 0 }
+          : { status: 'COMPLETED', progress: 100 },
+      })
+    );
+  };
+
   const handleEditGoal = () => {
     // TODO: открыть модалку редактирования цели
   };
@@ -110,16 +130,15 @@ export const GoalDetailScreen = () => {
             title: task.title,
             description: task.description || '',
             priority: task.priority || 'MEDIUM',
-            estimated_minutes: task.estimated_minutes || 60,
+            estimatedMinutes: task.estimated_minutes || 60,
+            startsAt: todayISO(),
             status: 'IN_PROGRESS',
             progress: 0,
           },
         })
       );
     });
-    setTimeout(() => {
-      dispatch(fetchTasksRequest(Number(goalId)));
-    }, 500);
+    // список задач и цели обновит сага после каждого успешного создания
   };
 
   if (!goal) {
@@ -185,7 +204,12 @@ export const GoalDetailScreen = () => {
             <Text style={styles.emptyText}>Нет задач</Text>
           ) : (
             tasks.map((task) => (
-              <TaskItem key={task.id} task={task} onPress={() => handleEditTask(task)} />
+              <TaskItem
+                key={task.id}
+                task={task}
+                onPress={() => handleEditTask(task)}
+                onToggleComplete={handleToggleTask}
+              />
             ))
           )}
         </View>

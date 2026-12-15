@@ -46,7 +46,7 @@ const goalsSlice = createSlice({
       state.isLoading = false;
       state.error = action.payload;
     },
-    updateGoalRequest: (state, action: PayloadAction<GoalAPI>) => {
+    updateGoalRequest: (state, action: PayloadAction<Partial<GoalAPI> & { id: number }>) => {
       state.isLoading = true;
       state.error = null;
     },

@@ -173,7 +173,6 @@ export const GoalEditModal: React.FC = () => {
       category: category.trim() || 'Без категории',
       status,
       results,
-      progress: 0,
     };
 
     try {

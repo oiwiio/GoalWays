@@ -177,7 +177,7 @@ const mapCategoryToBackend = (cat: string) => {
 
 function* handleUpdateGoal(
   api: Api,
-  action: PayloadAction<GoalAPI>
+  action: PayloadAction<Partial<GoalAPI> & { id: number }>
 ): SagaIterator {
   try { 
     const payload = {

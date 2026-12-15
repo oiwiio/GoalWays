@@ -1,52 +1,75 @@
 import { StyleSheet } from 'react-native';
-import { colors, spacing, borderRadius, typography, shadows } from '../../../shared/styles/theme';
+import { ui } from '../../../shared/styles/ui';
 
 export const taskItemStyles = StyleSheet.create({
   container: {
-    backgroundColor: colors.surface,
-    padding: spacing.m,
-    marginHorizontal: spacing.m,
-    marginVertical: spacing.xs,
-    borderRadius: borderRadius.m,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    ...shadows.small,
+    flexDirection: 'row',
+    padding: 12,
+    marginBottom: 8,
+    borderRadius: 12,
+    backgroundColor: ui.card,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    marginRight: 12,
+    marginTop: 1,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: ui.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  checkboxDone: {
+    borderColor: ui.accent,
+    backgroundColor: ui.accent,
+  },
+  content: {
+    flex: 1,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.xs,
+    marginBottom: 4,
   },
   priorityIcon: {
-    fontSize: 16,
-    marginRight: spacing.s,
+    marginRight: 8,
   },
   title: {
-    ...typography.body,
-    fontWeight: '600',
     flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: ui.text,
+  },
+  titleDone: {
+    textDecorationLine: 'line-through',
+    opacity: 0.6,
   },
   description: {
-    ...typography.bodySecondary,
-    fontSize: 13,
+    fontSize: 12,
     lineHeight: 18,
-    marginBottom: spacing.s,
+    color: ui.textMuted,
+    marginBottom: 8,
   },
   footer: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: spacing.xs,
+    gap: 14,
+    marginTop: 4,
   },
-  date: {
-    ...typography.caption,
+  meta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
-  time: {
-    ...typography.caption,
+  metaText: {
+    fontSize: 10,
+    color: ui.textMuted,
   },
   progress: {
-    ...typography.buttonSmall,
-    fontSize: 12,
-    color: colors.primary,
+    marginLeft: 'auto',
+    fontSize: 10,
+    fontWeight: '700',
+    color: ui.text,
   },
 });

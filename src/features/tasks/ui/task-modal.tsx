@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Modal, View, Text, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, ScrollView, Switch } from 'react-native';
 import { X, Flame, Circle, Moon } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { Input } from '../../../shared/ui/input';
@@ -20,6 +20,8 @@ interface TaskModalProps {
 
 type Priority = 'LOW' | 'MEDIUM' | 'HIGH';
 
+const REQUIRED = 'Обязательное поле';
+
 const PRIORITY_OPTIONS: { value: Priority; label: string; icon: LucideIcon }[] = [
   { value: 'HIGH', label: 'Высокий', icon: Flame },
   { value: 'MEDIUM', label: 'Средний', icon: Circle },
@@ -28,12 +30,17 @@ const PRIORITY_OPTIONS: { value: Priority; label: string; icon: LucideIcon }[] =
 
 export const TaskModal = ({ visible, mode, task, goalId, onClose, onSave }: TaskModalProps) => {
   const [title, setTitle] = useState('');
+  const [titleError, setTitleError] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<Priority>('MEDIUM');
   const [deadline, setDeadline] = useState('');
   const [deadlineError, setDeadlineError] = useState('');
   const [estimatedMinutes, setEstimatedMinutes] = useState('');
+  const [minutesError, setMinutesError] = useState('');
   const [progress, setProgress] = useState('0');
+
+  // Задача считается выполненной, когда прогресс = 100
+  const completed = progress === '100';
 
   // Дата начала задачи: при редактировании сохраняем исходную, а не «сегодня»
   const startsAt =
@@ -43,13 +50,16 @@ export const TaskModal = ({ visible, mode, task, goalId, onClose, onSave }: Task
 
   useEffect(() => {
     if (task && mode === 'edit') {
+      const isDone = String(task.status).toUpperCase() === 'COMPLETED';
       setTitle(task.title || '');
       setDescription(task.description || '');
       setPriority(task.priority || 'MEDIUM');
       setDeadline(toDateOnly(task.deadline));
-      setDeadlineError('');
       setEstimatedMinutes(task.estimatedMinutes?.toString() || '');
-      setProgress(task.progress?.toString() || '0');
+      setProgress(isDone ? '100' : task.progress?.toString() || '0');
+      setTitleError('');
+      setDeadlineError('');
+      setMinutesError('');
     }
   }, [task, mode]);
 
@@ -58,42 +68,51 @@ export const TaskModal = ({ visible, mode, task, goalId, onClose, onSave }: Task
     setDescription('');
     setPriority('MEDIUM');
     setDeadline('');
-    setDeadlineError('');
     setEstimatedMinutes('');
     setProgress('0');
+    setTitleError('');
+    setDeadlineError('');
+    setMinutesError('');
     onClose();
   };
 
+  // Только цифры, от 0 до 100
+  const handleProgressChange = (text: string) => {
+    const digits = text.replace(/\D/g, '');
+    setProgress(digits === '' ? '' : String(Math.min(100, parseInt(digits, 10))));
+  };
+
   const handleSave = () => {
-    if (!title.trim()) {
-      Alert.alert('Ошибка', 'Введите название задачи');
-      return;
-    }
-
-    const dateErr = validateDeadline(
-      startsAt,
-      deadline,
-      mode === 'create'
-        ? 'Срок не может быть в прошлом'
-        : 'Срок не может быть раньше даты начала задачи'
-    );
-    if (dateErr) {
-      setDeadlineError(dateErr);
-      Alert.alert('Ошибка', dateErr);
-      return;
-    }
-
-    const progressNum = parseInt(progress, 10);
-    if (isNaN(progressNum) || progressNum < 0 || progressNum > 100) {
-      Alert.alert('Ошибка', 'Прогресс должен быть числом от 0 до 100');
-      return;
-    }
-
     const minutes = parseInt(estimatedMinutes, 10);
-    if (isNaN(minutes) || minutes < 0) {
-      Alert.alert('Ошибка', 'Время на задачу должно быть положительным числом');
-      return;
-    }
+    const progressNum = progress === '' ? 0 : parseInt(progress, 10);
+
+    const nextTitleError = title.trim() ? '' : REQUIRED;
+    const nextMinutesError = !estimatedMinutes.trim()
+      ? REQUIRED
+      : minutes > 0
+      ? ''
+      : 'Время должно быть больше нуля';
+    const nextDeadlineError =
+      validateDeadline(
+        startsAt,
+        deadline,
+        mode === 'create'
+          ? 'Срок не может быть в прошлом'
+          : 'Срок не может быть раньше даты начала задачи'
+      ) ?? '';
+
+    setTitleError(nextTitleError);
+    setMinutesError(nextMinutesError);
+    setDeadlineError(nextDeadlineError);
+    if (nextTitleError || nextMinutesError || nextDeadlineError) return;
+
+    // Статус: 100% = выполнена (бэк считает прогресс цели по выполненным задачам)
+    const previousStatus = String(task?.status ?? '').toUpperCase();
+    const status = progressNum === 100
+      ? 'COMPLETED'
+      : mode === 'edit' && previousStatus && previousStatus !== 'COMPLETED'
+      ? previousStatus
+      : 'IN_PROGRESS';
 
     const taskData = {
       title: title.trim(),
@@ -103,7 +122,7 @@ export const TaskModal = ({ visible, mode, task, goalId, onClose, onSave }: Task
       estimatedMinutes: minutes,
       startsAt,
       progress: progressNum,
-      status: 'IN_PROGRESS',
+      status,
     };
 
     if (mode === 'edit' && task) {
@@ -140,9 +159,13 @@ export const TaskModal = ({ visible, mode, task, goalId, onClose, onSave }: Task
             <Input
               label="Название *"
               value={title}
-              onChangeText={setTitle}
+              onChangeText={(text) => {
+                setTitle(text);
+                setTitleError('');
+              }}
               placeholder="Введите название задачи"
               maxLength={50}
+              error={titleError}
             />
 
             {/* Описание */}
@@ -198,21 +221,36 @@ export const TaskModal = ({ visible, mode, task, goalId, onClose, onSave }: Task
 
             {/* Время на задачу */}
             <Input
-              label="Время на задачу (минут)"
+              label="Время на задачу (минут) *"
               value={estimatedMinutes}
-              onChangeText={setEstimatedMinutes}
+              onChangeText={(text) => {
+                setEstimatedMinutes(text.replace(/\D/g, ''));
+                setMinutesError('');
+              }}
               placeholder="60"
-              keyboardType="numeric"
+              keyboardType="number-pad"
+              error={minutesError}
             />
 
             {/* Прогресс */}
             <Input
               label="Прогресс (0-100%)"
               value={progress}
-              onChangeText={setProgress}
+              onChangeText={handleProgressChange}
               placeholder="0"
-              keyboardType="numeric"
+              keyboardType="number-pad"
             />
+
+            {/* Выполнена */}
+            <View style={styles.switchRow}>
+              <Text style={styles.switchLabel}>Задача выполнена</Text>
+              <Switch
+                value={completed}
+                onValueChange={(value) => setProgress(value ? '100' : '0')}
+                trackColor={{ false: ui.border, true: ui.accent }}
+                thumbColor={ui.text}
+              />
+            </View>
           </ScrollView>
 
           <View style={styles.buttonsContainer}>

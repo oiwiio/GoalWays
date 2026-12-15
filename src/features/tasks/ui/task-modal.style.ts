@@ -74,6 +74,21 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     color: ui.text,
   },
+  switchRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: ui.card,
+    marginBottom: 8,
+  },
+  switchLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: ui.text,
+  },
   buttonsContainer: {
     flexDirection: 'row',
     gap: 12,

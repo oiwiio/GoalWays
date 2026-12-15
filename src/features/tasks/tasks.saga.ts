@@ -1,4 +1,4 @@
-import { call, put, takeLatest } from 'redux-saga/effects';
+import { call, put, takeEvery, takeLatest } from 'redux-saga/effects';
 import { PayloadAction } from '@reduxjs/toolkit';
 import { SagaIterator } from 'redux-saga';
 
@@ -16,6 +16,7 @@ import {
   deleteTaskSuccess,
   deleteTaskFailure,
 } from './tasks.slice';
+import { fetchGoalsRequest } from '../goals/slice';
 
 import { Task } from '../../types/goal';
 import { tasksApi } from '../../shared/api/tasks';
@@ -61,6 +62,9 @@ function* handleCreateTask(
 
     if (response.data.status === 'success') {
       yield put(createTaskSuccess(response.data.data));
+      // после сохранения перечитываем задачи и цели (прогресс цели считает бэкенд)
+      yield put(fetchTasksRequest(action.payload.goalId));
+      yield put(fetchGoalsRequest());
     } else {
       yield put(createTaskFailure(response.data.error || 'Ошибка создания задачи'));
     }
@@ -93,6 +97,8 @@ function* handleUpdateTask(
 
     if (response.data.status === 'success') {
       yield put(updateTaskSuccess(response.data.data));
+      yield put(fetchTasksRequest(action.payload.goalId));
+      yield put(fetchGoalsRequest());
     } else {
       yield put(updateTaskFailure(response.data.error || 'Ошибка обновления задачи'));
     }
@@ -120,6 +126,7 @@ function* handleDeleteTask(
 
     if (response.data.status === 'success') {
       yield put(deleteTaskSuccess(action.payload.taskId));
+      yield put(fetchGoalsRequest());
     } else {
       yield put(deleteTaskFailure(response.data.error || 'Ошибка удаления задачи'));
     }
@@ -135,7 +142,8 @@ function* handleDeleteTask(
 
 export function* tasksSaga(): SagaIterator {
   yield takeLatest(fetchTasksRequest.type, handleFetchTasks);
-  yield takeLatest(createTaskRequest.type, handleCreateTask);
-  yield takeLatest(updateTaskRequest.type, handleUpdateTask);
-  yield takeLatest(deleteTaskRequest.type, handleDeleteTask);
+  // takeEvery: при массовом добавлении (план от ИИ) не должны отменяться предыдущие запросы
+  yield takeEvery(createTaskRequest.type, handleCreateTask);
+  yield takeEvery(updateTaskRequest.type, handleUpdateTask);
+  yield takeEvery(deleteTaskRequest.type, handleDeleteTask);
 }
